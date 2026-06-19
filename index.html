@@ -1,0 +1,2153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ID Card Generator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://unpkg.com/docx@7.1.0/build/index.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;500;600;700;800&family=Noto+Sans:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --primary: #1a3a6b;
+    --primary-dark: #0f2347;
+    --primary-light: #2d5aa0;
+    --accent: #e8a020;
+    --accent-light: #f5c842;
+    --danger: #c0392b;
+    --success: #27ae60;
+    --surface: #f0f4ff;
+    --surface2: #e8edf8;
+    --text: #1a1a2e;
+    --text-light: #5a6a8a;
+    --border: #c8d4e8;
+    --white: #ffffff;
+    --card-shadow: 0 8px 32px rgba(26,58,107,0.18);
+    --radius: 12px;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Sans', sans-serif;
+    background: linear-gradient(135deg, #0f2347 0%, #1a3a6b 40%, #0d4f8a 100%);
+    min-height: 100vh;
+    color: var(--text);
+  }
+
+  /* TOPBAR */
+  .topbar {
+    background: linear-gradient(90deg, #0f2347, #1a3a6b);
+    border-bottom: 3px solid var(--accent);
+    padding: 0 24px;
+    height: 64px;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.3);
+  }
+  .topbar-brand {
+    display: flex; align-items: center; gap: 12px;
+  }
+  .topbar-logo {
+    width: 40px; height: 40px; object-fit: contain;
+    filter: drop-shadow(0 2px 6px rgba(232,160,32,0.4));
+  }
+  .topbar-title {
+    font-family: 'Baloo 2', sans-serif;
+    font-size: clamp(13px, 2vw, 18px);
+    font-weight: 700;
+    color: var(--white);
+    line-height: 1.2;
+  }
+  .topbar-sub {
+    font-size: 10px;
+    color: var(--accent-light);
+    font-weight: 500;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .topbar-nav {
+    display: flex; gap: 4px;
+  }
+  .nav-btn {
+    background: transparent;
+    border: 1.5px solid rgba(255,255,255,0.2);
+    color: rgba(255,255,255,0.8);
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-family: 'Noto Sans', sans-serif;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-weight: 500;
+  }
+  .nav-btn:hover, .nav-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #000;
+    font-weight: 700;
+  }
+
+  /* MAIN LAYOUT */
+  .app-container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 24px 16px;
+  }
+
+  /* TABS */
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* FORM PANEL */
+  .panel {
+    background: var(--white);
+    border-radius: var(--radius);
+    box-shadow: var(--card-shadow);
+    overflow: hidden;
+  }
+  .panel-header {
+    background: linear-gradient(90deg, var(--primary), var(--primary-light));
+    color: var(--white);
+    padding: 16px 24px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .panel-header h2 {
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .panel-header .badge {
+    background: var(--accent);
+    color: #000;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 20px;
+    letter-spacing: 0.5px;
+  }
+  .panel-body { padding: 24px; }
+
+  /* GRID LAYOUT */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+  @media (max-width: 900px) { .main-grid { grid-template-columns: 1fr; } }
+
+  /* SECTION DIVIDERS */
+  .section-label {
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--primary);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    padding: 10px 0 6px;
+    border-bottom: 2px solid var(--surface2);
+    margin-bottom: 14px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .section-label::before {
+    content: '';
+    display: block; width: 4px; height: 16px;
+    background: var(--accent);
+    border-radius: 2px;
+  }
+
+  /* FORM ELEMENTS */
+  .form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .form-row.three { grid-template-columns: 1fr 1fr 1fr; }
+  .form-row.full { grid-template-columns: 1fr; }
+  @media (max-width: 480px) { .form-row, .form-row.three { grid-template-columns: 1fr; } }
+
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-group label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--primary);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+  }
+  .form-group input, .form-group select, .form-group textarea {
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 14px;
+    font-family: 'Noto Sans', sans-serif;
+    color: var(--text);
+    background: var(--surface);
+    transition: border 0.2s, box-shadow 0.2s;
+    outline: none;
+    text-transform: uppercase;
+  }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+    border-color: var(--primary-light);
+    box-shadow: 0 0 0 3px rgba(45,90,160,0.12);
+    background: #fff;
+  }
+  .form-group textarea { resize: vertical; min-height: 60px; }
+
+  /* STUDENT CARDS IN BATCH */
+  .student-tabs {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    margin-bottom: 16px;
+  }
+  .student-tab {
+    background: var(--surface2);
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    color: var(--text-light);
+    transition: all 0.2s;
+    font-family: 'Baloo 2', sans-serif;
+  }
+  .student-tab.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--white);
+  }
+  .student-tab.filled {
+    border-color: var(--success);
+    color: var(--success);
+  }
+  .student-tab.filled.active {
+    background: var(--success);
+    border-color: var(--success);
+    color: white;
+  }
+
+  /* PHOTO UPLOAD */
+  .photo-upload-zone {
+    width: 110px; height: 130px;
+    border: 2.5px dashed var(--border);
+    border-radius: 10px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    cursor: pointer; background: var(--surface);
+    transition: all 0.2s; position: relative;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .photo-upload-zone:hover { border-color: var(--primary-light); background: #e8edf8; }
+  .photo-upload-zone img {
+    width: 100%; height: 100%; object-fit: cover;
+    position: absolute; inset: 0;
+  }
+  .photo-upload-zone .upload-icon {
+    font-size: 28px; color: var(--border);
+  }
+  .photo-upload-zone .upload-text {
+    font-size: 10px; color: var(--text-light);
+    text-align: center; padding: 4px;
+    font-weight: 600;
+  }
+  .photo-row { display: flex; gap: 16px; align-items: flex-start; }
+  .photo-details { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+
+  /* ACTION BUTTONS */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    gap: 8px; padding: 10px 20px;
+    border-radius: 9px; font-size: 14px; font-weight: 700;
+    cursor: pointer; border: none; transition: all 0.2s;
+    font-family: 'Noto Sans', sans-serif;
+    letter-spacing: 0.3px;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--primary), var(--primary-light));
+    color: white;
+    box-shadow: 0 4px 16px rgba(26,58,107,0.3);
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(26,58,107,0.4); }
+  .btn-accent {
+    background: linear-gradient(135deg, var(--accent), var(--accent-light));
+    color: #000;
+    box-shadow: 0 4px 16px rgba(232,160,32,0.3);
+  }
+  .btn-accent:hover { transform: translateY(-1px); }
+  .btn-word {
+    background: linear-gradient(135deg, #1d4f8c, #2f6db5);
+    color: white;
+    box-shadow: 0 4px 16px rgba(29,79,140,0.3);
+  }
+  .btn-word:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(29,79,140,0.4); }
+  .btn-danger { background: var(--danger); color: white; }
+  .btn-outline {
+    background: transparent;
+    border: 2px solid var(--primary);
+    color: var(--primary);
+  }
+  .btn-outline:hover { background: var(--primary); color: white; }
+  .btn-sm { padding: 6px 14px; font-size: 12px; }
+  .btn-lg { padding: 13px 28px; font-size: 15px; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none !important; }
+
+  .action-row {
+    display: flex; flex-wrap: wrap; gap: 10px;
+    padding: 16px 24px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    align-items: center;
+  }
+
+  /* PDF SETTINGS */
+  .settings-row {
+    display: flex; flex-wrap: wrap; gap: 12px;
+    align-items: center; padding: 14px 24px;
+    background: var(--surface2);
+    border-top: 1px solid var(--border);
+  }
+  .settings-row label { font-size: 13px; font-weight: 700; color: var(--primary); }
+  .settings-row select {
+    border: 1.5px solid var(--border); border-radius: 8px;
+    padding: 7px 12px; font-size: 13px; font-family: 'Noto Sans', sans-serif;
+    background: white; color: var(--text); cursor: pointer;
+  }
+
+  /* ===================== ID CARD STYLES ===================== */
+  .preview-grid {
+    display: flex; flex-wrap: wrap; gap: 16px;
+    justify-content: flex-start;
+  }
+
+  .id-card-wrap {
+    position: relative;
+  }
+  .id-card-label {
+    text-align: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-light);
+    margin-bottom: 6px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  /* THE ACTUAL ID CARD */
+  .id-card {
+    width: 204px;
+    height: 323px;
+    position: relative;
+    overflow: hidden;
+    border-radius: 8px;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.25);
+    background: #fff;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .id-card .card-bg {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    z-index: 0;
+  }
+  .id-card .card-content {
+    position: relative; z-index: 1;
+    display: flex; flex-direction: column;
+    height: 100%;
+    background: linear-gradient(180deg, rgba(10,30,70,0.92) 0%, rgba(10,30,70,0.85) 18%, rgba(255,255,255,0.97) 18%);
+  }
+
+  /* CARD HEADER */
+  .card-header {
+    padding: 6px 8px 5px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 58px;
+  }
+  .card-header .logo {
+    width: 38px; height: 38px;
+    object-fit: contain;
+    flex-shrink: 0;
+    filter: drop-shadow(0 1px 3px rgba(0,0,0,0.3));
+  }
+  .card-header-text {
+    flex: 1;
+    text-align: center;
+  }
+  .card-school-name {
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 8.5px;
+    font-weight: 800;
+    color: #fff;
+    line-height: 1.2;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+  }
+  .card-school-name-hi {
+    font-size: 9px;
+    color: var(--accent-light);
+    font-weight: 700;
+    margin-bottom: 1px;
+  }
+  .card-address {
+    font-size: 6.5px;
+    color: rgba(255,255,255,0.85);
+    margin-top: 2px;
+    font-weight: 500;
+    letter-spacing: 0.2px;
+  }
+  .card-id-badge {
+    background: var(--accent);
+    color: #000;
+    font-size: 7px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 3px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    text-align: center;
+    margin-top: 2px;
+  }
+
+  /* CARD BODY */
+  .card-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 6px 8px;
+    background: rgba(255,255,255,0.97);
+  }
+  .card-photo-row {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    margin-bottom: 4px;
+  }
+  .card-photo {
+    width: 62px; height: 72px;
+    border: 2px solid var(--primary);
+    border-radius: 4px;
+    object-fit: cover;
+    flex-shrink: 0;
+    background: #e8edf8;
+    display: block;
+  }
+  .card-photo-placeholder {
+    width: 62px; height: 72px;
+    border: 2px dashed var(--border);
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    background: #f0f4ff;
+    font-size: 22px; color: var(--border);
+  }
+  .card-details {
+    width: 100%;
+    display: flex; flex-direction: column;
+    gap: 1.5px;
+  }
+  .card-detail-row {
+    display: flex;
+    align-items: flex-start;
+    font-size: 6.8px;
+    line-height: 1.4;
+  }
+  .cd-label {
+    font-weight: 700;
+    color: var(--primary-dark);
+    min-width: 44px;
+    flex-shrink: 0;
+    text-transform: uppercase;
+    letter-spacing: 0.2px;
+  }
+  .cd-sep {
+    color: var(--primary);
+    margin: 0 2px;
+    font-weight: 700;
+  }
+  .cd-value {
+    color: #222;
+    font-weight: 500;
+    word-break: break-word;
+  }
+  .cd-value.name-val {
+    color: var(--danger);
+    font-weight: 700;
+    text-transform: uppercase;
+    font-size: 7px;
+  }
+
+  /* inline details below photo (address, extra fields) */
+  .card-details-full {
+    margin-top: 3px;
+  }
+
+  /* CARD FOOTER */
+  .card-footer {
+    padding: 6px 8px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    border-top: 1px solid rgba(26,58,107,0.15);
+    background: rgba(240,244,255,0.95);
+    min-height: 76px;
+  }
+  .card-footer-right {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0px;
+  }
+  .card-footer-sign {
+    display: flex; flex-direction: column;
+    align-items: center; gap: 1px;
+  }
+  .card-footer-sign img {
+    height: 22px; width: auto;
+    object-fit: contain;
+    max-width: 64px;
+  }
+  .card-footer-label {
+    font-size: 6px;
+    font-weight: 700;
+    color: var(--primary-dark);
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .card-footer-stamp img {
+    height: 36px; width: 56px;
+    object-fit: contain;
+    opacity: 0.88;
+  }
+
+  /* ===================== PREVIEW SECTION ===================== */
+  .preview-section {
+    background: #0f1f3d;
+    border-radius: var(--radius);
+    padding: 20px;
+    min-height: 400px;
+  }
+  .preview-section-title {
+    color: var(--accent);
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-bottom: 16px;
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  /* ===================== ADMIN / RECORDS ===================== */
+  .admin-panel { padding: 0; }
+  .search-bar {
+    display: flex; gap: 10px; flex-wrap: wrap;
+    padding: 16px 24px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .search-bar input, .search-bar select {
+    flex: 1; min-width: 140px;
+    border: 1.5px solid var(--border); border-radius: 8px;
+    padding: 9px 12px; font-size: 13px;
+    font-family: 'Noto Sans', sans-serif; outline: none;
+    background: white; transition: border 0.2s;
+  }
+  .search-bar input:focus, .search-bar select:focus {
+    border-color: var(--primary-light);
+  }
+
+  .records-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .records-table th {
+    background: var(--primary);
+    color: white;
+    padding: 10px 12px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+  }
+  .records-table td {
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    vertical-align: middle;
+  }
+  .records-table tr:hover td { background: var(--surface); }
+  .records-table tr:nth-child(even) td { background: #fafbff; }
+  .table-wrap { overflow-x: auto; }
+
+  .status-badge {
+    font-size: 11px; font-weight: 700;
+    padding: 3px 8px; border-radius: 12px;
+    letter-spacing: 0.4px;
+  }
+  .status-active { background: #d4f8e8; color: var(--success); }
+
+  /* TOAST */
+  #toast-container {
+    position: fixed; bottom: 24px; right: 24px; z-index: 9999;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .toast {
+    background: var(--primary-dark);
+    color: white;
+    padding: 12px 18px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    display: flex; align-items: center; gap: 8px;
+    animation: slideIn 0.3s ease;
+    max-width: 320px;
+  }
+  .toast.success { border-left: 4px solid var(--success); }
+  .toast.error { border-left: 4px solid var(--danger); }
+  .toast.info { border-left: 4px solid var(--accent); }
+  @keyframes slideIn { from { transform: translateX(40px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+  /* LOADING OVERLAY */
+  #loading-overlay {
+    position: fixed; inset: 0; z-index: 9998;
+    background: rgba(10,25,50,0.75);
+    display: none; align-items: center; justify-content: center;
+    flex-direction: column; gap: 16px;
+  }
+  #loading-overlay.show { display: flex; }
+  .loading-spinner {
+    width: 48px; height: 48px;
+    border: 4px solid rgba(255,255,255,0.2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #loading-overlay p { color: white; font-weight: 600; font-size: 15px; }
+
+  /* STEP INDICATOR */
+  .step-bar {
+    display: flex; gap: 0;
+    background: var(--surface2);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 20px;
+  }
+  .step-item {
+    flex: 1; padding: 10px 8px;
+    text-align: center;
+    font-size: 12px; font-weight: 700;
+    color: var(--text-light);
+    cursor: pointer;
+    transition: all 0.2s;
+    border-right: 1px solid var(--border);
+    font-family: 'Baloo 2', sans-serif;
+  }
+  .step-item:last-child { border-right: none; }
+  .step-item.active { background: var(--primary); color: white; }
+  .step-item.done { background: var(--success); color: white; }
+
+  /* INFO BOX */
+  .info-box {
+    background: linear-gradient(135deg, #e8f0fe, #dce7ff);
+    border: 1.5px solid #b8ccf8;
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-size: 13px;
+    color: var(--primary-dark);
+    margin-bottom: 16px;
+    display: flex; gap: 10px; align-items: flex-start;
+  }
+  .info-box .icon { font-size: 18px; flex-shrink: 0; }
+
+  /* COUNTER */
+  .batch-counter {
+    display: flex; align-items: center; gap: 8px;
+    margin-bottom: 16px;
+  }
+  .batch-count-badge {
+    background: var(--primary);
+    color: white;
+    font-size: 12px; font-weight: 700;
+    padding: 4px 10px; border-radius: 20px;
+    font-family: 'Baloo 2', sans-serif;
+  }
+
+  /* STATS CARDS */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px; margin-bottom: 20px;
+  }
+  .stat-card {
+    background: white;
+    border-radius: 10px;
+    padding: 14px 16px;
+    box-shadow: 0 2px 12px rgba(26,58,107,0.1);
+    border-top: 3px solid var(--primary);
+    text-align: center;
+  }
+  .stat-number {
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 28px; font-weight: 800;
+    color: var(--primary);
+    line-height: 1;
+  }
+  .stat-label {
+    font-size: 11px; color: var(--text-light);
+    font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.8px; margin-top: 4px;
+  }
+
+  /* RESPONSIVE TWEAKS */
+  @media (max-width: 600px) {
+    .topbar-nav .nav-btn:not(.active) span { display: none; }
+    .action-row { padding: 12px 16px; }
+    .panel-body { padding: 16px; }
+  }
+
+  /* PRINT HIDDEN CANVAS (for high-res PDF) */
+  #pdf-render-zone {
+    position: fixed;
+    top: -9999px; left: -9999px;
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  /* EDITABLE CARD FIELDS */
+  .cd-value[contenteditable="true"],
+  .card-school-name[contenteditable="true"],
+  .card-address[contenteditable="true"],
+  .card-footer-label[contenteditable="true"] {
+    outline: none;
+    min-width: 10px;
+    display: inline-block;
+    cursor: text;
+    transition: background 0.15s;
+  }
+  .cd-value[contenteditable="true"]:hover,
+  .card-school-name[contenteditable="true"]:hover,
+  .card-address[contenteditable="true"]:hover,
+  .card-footer-label[contenteditable="true"]:hover {
+    background: rgba(232,160,32,0.15);
+    border-radius: 2px;
+  }
+  .cd-value[contenteditable="true"]:focus,
+  .card-school-name[contenteditable="true"]:focus,
+  .card-address[contenteditable="true"]:focus,
+  .card-footer-label[contenteditable="true"]:focus {
+    background: rgba(45,90,160,0.10);
+    border-radius: 2px;
+  }
+  .card-school-name-hi[contenteditable="true"] {
+    outline: none;
+    cursor: text;
+  }
+  .card-school-name-hi[contenteditable="true"]:focus {
+    background: rgba(255,220,100,0.15);
+    border-radius: 2px;
+  }
+  .editable-hint {
+    font-size: 10px;
+    color: var(--text-light);
+    text-align: center;
+    margin-bottom: 8px;
+    background: #fffbe6;
+    border: 1px solid #ffe58f;
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="topbar-brand">
+    <img src="logo.png" class="topbar-logo" alt="Logo" onerror="this.style.display='none'">
+    <div>
+      <div class="topbar-title">राजकीय मध्य विद्यालय भेलाही</div>
+      <div class="topbar-sub">ID Card Generator System</div>
+    </div>
+  </div>
+  <div class="topbar-nav">
+    <button class="nav-btn active" onclick="showTab('generator')" id="tab-generator"><span>🪪</span> Generator</button>
+    <button class="nav-btn" onclick="showTab('admin')" id="tab-admin"><span>🗂️</span> Records</button>
+  </div>
+</div>
+
+<!-- LOADING OVERLAY -->
+<div id="loading-overlay">
+  <div class="loading-spinner"></div>
+  <p id="loading-text">Processing...</p>
+</div>
+
+<!-- TOAST -->
+<div id="toast-container"></div>
+
+<!-- HIDDEN RENDER ZONE FOR HIGH-RES PDF -->
+<div id="pdf-render-zone"></div>
+
+<div class="app-container">
+
+  <!-- ============ GENERATOR TAB ============ -->
+  <div id="tab-generator" class="tab-panel active">
+    <div class="main-grid">
+
+      <!-- LEFT: FORM -->
+      <div>
+        <div class="panel">
+          <div class="panel-header">
+            <span>📝</span>
+            <h2>Batch ID Card Entry</h2>
+            <span class="badge">Up to 45 Students</span>
+          </div>
+
+          <div class="panel-body">
+            <!-- COMMON FIELDS -->
+            <div class="info-box">
+              <span class="icon">ℹ️</span>
+              <div>Enter <strong>Class, Section, and Address</strong> once — they apply to all students in this batch.</div>
+            </div>
+
+            <div class="section-label">Common Batch Fields</div>
+            <div class="form-row three">
+              <div class="form-group">
+                <label>Class</label>
+                <input type="text" id="common-class" placeholder="e.g. 10A or VIII" maxlength="10" oninput="this.value=this.value.replace(/[^a-zA-Z0-9]/g,'').toUpperCase();updateAllPreviews()">
+              </div>
+              <div class="form-group">
+                <label>Section</label>
+                <input type="text" id="common-section" placeholder="A" maxlength="3" oninput="this.value=this.value.toUpperCase();updateAllPreviews()">
+              </div>
+              <div class="form-group">
+                <label>Batch Size</label>
+                <select id="batch-size" onchange="resizeBatch()">
+                  <option value="1">1 Student</option>
+                  <option value="2">2 Students</option>
+                  <option value="3">3 Students</option>
+                  <option value="4">4 Students</option>
+                  <option value="5">5 Students</option>
+                  <option value="6">6 Students</option>
+                  <option value="7">7 Students</option>
+                  <option value="8">8 Students</option>
+                  <option value="9">9 Students</option>
+                  <option value="10">10 Students</option>
+                  <option value="11">11 Students</option>
+                  <option value="12">12 Students</option>
+                  <option value="13">13 Students</option>
+                  <option value="14">14 Students</option>
+                  <option value="15">15 Students</option>
+                  <option value="16">16 Students</option>
+                  <option value="17">17 Students</option>
+                  <option value="18">18 Students</option>
+                  <option value="19">19 Students</option>
+                  <option value="20">20 Students</option>
+                  <option value="21">21 Students</option>
+                  <option value="22">22 Students</option>
+                  <option value="23">23 Students</option>
+                  <option value="24">24 Students</option>
+                  <option value="25">25 Students</option>
+                  <option value="26">26 Students</option>
+                  <option value="27">27 Students</option>
+                  <option value="28">28 Students</option>
+                  <option value="29">29 Students</option>
+                  <option value="30">30 Students</option>
+                  <option value="31">31 Students</option>
+                  <option value="32">32 Students</option>
+                  <option value="33">33 Students</option>
+                  <option value="34">34 Students</option>
+                  <option value="35">35 Students</option>
+                  <option value="36">36 Students</option>
+                  <option value="37">37 Students</option>
+                  <option value="38">38 Students</option>
+                  <option value="39">39 Students</option>
+                  <option value="40">40 Students</option>
+                  <option value="41">41 Students</option>
+                  <option value="42">42 Students</option>
+                  <option value="43">43 Students</option>
+                  <option value="44">44 Students</option>
+                  <option value="45" selected>45 Students</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row full">
+              <div class="form-group">
+                <label>Address (Common)</label>
+                <textarea id="common-address" placeholder="Raxaul, Purbi Champaran, Bihar" rows="2" oninput="this.value=this.value.toUpperCase();updateAllPreviews()"></textarea>
+              </div>
+            </div>
+
+            <!-- STUDENT TABS -->
+            <div class="section-label">Individual Student Details</div>
+            <div id="student-tabs" class="student-tabs"></div>
+
+            <!-- STUDENT FORM -->
+            <div id="student-form-area"></div>
+          </div>
+
+          <!-- SETTINGS -->
+          <div class="settings-row">
+            <label>📄 PDF Format:</label>
+            <select id="pdf-format">
+              <option value="a4p" selected>A4 Portrait</option>
+              <option value="a4l">A4 Landscape</option>
+              <option value="letter">Letter</option>
+              <option value="legal">Legal</option>
+            </select>
+            <label>🖥️ Cards/Row:</label>
+            <select id="cards-per-row">
+              <option value="3" selected>3 × 3 (9/page)</option>
+              <option value="2">2 × 4 (8/page)</option>
+            </select>
+          </div>
+
+          <!-- ACTIONS -->
+          <div class="action-row">
+            <button class="btn btn-primary btn-lg" onclick="generatePDF()">
+              📥 Generate PDF
+            </button>
+            <button class="btn btn-word btn-lg" onclick="generateDOCX()">
+              📄 Generate DOCX
+            </button>
+            <button class="btn btn-accent" onclick="saveToSheets()">
+              ☁️ Save to Drive
+            </button>
+            <button class="btn btn-outline" onclick="resetAll()">
+              🔄 Reset All
+            </button>
+            <div id="batch-id-display" style="margin-left:auto;font-size:12px;color:var(--text-light);font-weight:600;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: LIVE PREVIEW -->
+      <div>
+        <div class="preview-section">
+          <div class="preview-section-title">
+            👁️ Live Card Preview
+          </div>
+          <div class="editable-hint">✏️ Click any text on a card to edit it directly</div>
+          <div id="preview-container" class="preview-grid">
+            <!-- Cards rendered here -->
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div><!-- /generator tab -->
+
+  <!-- ============ ADMIN TAB ============ -->
+  <div id="tab-admin" class="tab-panel">
+    <div class="panel admin-panel">
+      <div class="panel-header">
+        <span>🗂️</span>
+        <h2>Student Records & Admin</h2>
+      </div>
+
+      <!-- STATS -->
+      <div class="panel-body" style="padding-bottom:0;">
+        <div class="stats-row">
+          <div class="stat-card">
+            <div class="stat-number" id="stat-total">—</div>
+            <div class="stat-label">Total Students</div>
+          </div>
+          <div class="stat-card" style="border-top-color:var(--accent);">
+            <div class="stat-number" id="stat-batches" style="color:var(--accent);">—</div>
+            <div class="stat-label">Batches</div>
+          </div>
+          <div class="stat-card" style="border-top-color:var(--success);">
+            <div class="stat-number" id="stat-pdfs" style="color:var(--success);">—</div>
+            <div class="stat-label">PDFs Generated</div>
+          </div>
+          <div class="stat-card" style="border-top-color:var(--danger);">
+            <div class="stat-number" id="stat-today" style="color:var(--danger);">—</div>
+            <div class="stat-label">Today</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SEARCH -->
+      <div class="search-bar">
+        <input type="text" id="search-input" placeholder="🔍 Search by name, roll no, batch ID..." oninput="filterRecords()">
+        <select id="filter-class" onchange="filterRecords()">
+          <option value="">All Classes</option>
+          <option>1</option><option>2</option><option>3</option><option>4</option>
+          <option>5</option><option>6</option><option>7</option><option>8</option>
+          <option>9</option><option>10</option><option>11</option><option>12</option>
+        </select>
+        <input type="date" id="filter-date" onchange="filterRecords()" style="max-width:160px;">
+        <button class="btn btn-primary btn-sm" onclick="loadRecords()">🔄 Refresh</button>
+        <button class="btn btn-accent btn-sm" onclick="exportCSV()">📊 Export CSV</button>
+      </div>
+
+      <!-- TABLE -->
+      <div class="table-wrap">
+        <table class="records-table" id="records-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Batch ID</th>
+              <th>Student Name</th>
+              <th>Class</th>
+              <th>Section</th>
+              <th>Roll No</th>
+              <th>Father Name</th>
+              <th>Mobile</th>
+              <th>Date</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="records-tbody">
+            <tr>
+              <td colspan="10" style="text-align:center;padding:40px;color:var(--text-light);">
+                <div style="font-size:32px;margin-bottom:8px;">📭</div>
+                Connect Google Apps Script to load records.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div><!-- /admin tab -->
+
+</div><!-- /app-container -->
+
+<!-- ============================================================
+     ID CARD TEMPLATE (hidden, used for PDF generation)
+     ============================================================ -->
+<div id="hidden-cards" style="display:none;"></div>
+
+<script>
+// ================================================================
+//  CONFIG — Update these after deploying Google Apps Script
+// ================================================================
+const CONFIG = {
+  APPS_SCRIPT_URL: 'YOUR_APPS_SCRIPT_DEPLOYMENT_URL_HERE',
+  SCHOOL_NAME: 'राजकीय मध्य विद्यालय भेलाही',
+  SCHOOL_NAME_HI: 'राजकीय मध्य विद्यालय भेलाही',
+  SCHOOL_ADDRESS: 'Raxaul, Purbi Champaran, Bihar',
+  ASSETS: {
+    BACKGROUND: 'background.png',
+    LOGO: 'logo.png',
+    SIGN: 'sign.png',
+    STAMP: 'stamp.png'
+  }
+};
+
+// ================================================================
+//  STATE
+// ================================================================
+let students = [];
+let activeStudent = 0;
+let batchSize = 45;
+let allRecords = [];
+let batchId = generateBatchId();
+
+// ================================================================
+//  INIT
+// ================================================================
+function init() {
+  batchSize = parseInt(document.getElementById('batch-size').value);
+  initStudents();
+  renderStudentTabs();
+  renderStudentForm(0);
+  renderAllPreviews();
+  document.getElementById('batch-id-display').textContent = 'Batch: ' + batchId;
+}
+
+function generateBatchId() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth()+1).padStart(2,'0');
+  const d = String(now.getDate()).padStart(2,'0');
+  const r = Math.floor(Math.random()*1000).toString().padStart(3,'0');
+  return `BATCH_${y}${m}${d}_${r}`;
+}
+
+function initStudents() {
+  students = [];
+  for(let i=0;i<batchSize;i++){
+    students.push({
+      name: '', mother: '', father: '',
+      rollNo: '', dob: '', mobile: '',
+      photo: null, photoDataUrl: null
+    });
+  }
+}
+
+function resizeBatch() {
+  batchSize = parseInt(document.getElementById('batch-size').value);
+  // Preserve existing data
+  const old = [...students];
+  students = [];
+  for(let i=0;i<batchSize;i++){
+    students.push(old[i] || {
+      name:'',mother:'',father:'',
+      rollNo:'',dob:'',mobile:'',
+      photo:null,photoDataUrl:null
+    });
+  }
+  if(activeStudent >= batchSize) activeStudent = 0;
+  renderStudentTabs();
+  renderStudentForm(activeStudent);
+  renderAllPreviews();
+}
+
+// ================================================================
+//  TABS
+// ================================================================
+function showTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+  // nav button
+  document.querySelectorAll('.nav-btn').forEach(b => {
+    if(b.getAttribute('onclick').includes(name)) b.classList.add('active');
+  });
+  if(name === 'admin') loadRecords();
+}
+
+// ================================================================
+//  STUDENT TABS
+// ================================================================
+function renderStudentTabs() {
+  const container = document.getElementById('student-tabs');
+  container.innerHTML = '';
+  for(let i=0;i<batchSize;i++){
+    const s = students[i];
+    const filled = s.name.trim() !== '';
+    const btn = document.createElement('button');
+    btn.className = 'student-tab' + (i===activeStudent?' active':'') + (filled?' filled':'');
+    btn.textContent = `S${i+1}${s.name ? ': '+s.name.split(' ')[0] : ''}`;
+    btn.onclick = () => switchStudent(i);
+    container.appendChild(btn);
+  }
+}
+
+function switchStudent(idx) {
+  saveCurrentStudent();
+  activeStudent = idx;
+  renderStudentTabs();
+  renderStudentForm(idx);
+}
+
+function saveCurrentStudent() {
+  const s = students[activeStudent];
+  s.name = val('s-name');
+  s.mother = val('s-mother');
+  s.father = val('s-father');
+  s.rollNo = val('s-roll');
+  s.dob = val('s-dob');
+  s.mobile = val('s-mobile');
+}
+
+function val(id) {
+  const el = document.getElementById(id);
+  return el ? el.value : '';
+}
+
+// ================================================================
+//  STUDENT FORM RENDER
+// ================================================================
+function renderStudentForm(idx) {
+  const s = students[idx];
+  const area = document.getElementById('student-form-area');
+  area.innerHTML = `
+    <div class="photo-row" style="margin-bottom:14px;">
+      <div class="photo-upload-zone" onclick="triggerPhotoUpload(${idx})" id="photo-zone-${idx}" title="Click to upload photo (JPG, max 500KB)">
+        ${s.photoDataUrl
+          ? `<img src="${s.photoDataUrl}" alt="Photo">`
+          : `<div class="upload-icon">📷</div><div class="upload-text">Click to upload<br>JPG · Max 500KB</div>`
+        }
+      </div>
+      <input type="file" id="photo-input-${idx}" accept="image/jpeg,image/jpg" style="display:none" onchange="handlePhotoUpload(event,${idx})">
+      <div class="photo-details">
+        <div class="form-group">
+          <label>Student Name</label>
+          <input type="text" id="s-name" value="${s.name}" placeholder="Full Name" oninput="onStudentInput()" style="font-weight:700;color:var(--danger);">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Roll No</label>
+            <input type="text" id="s-roll" value="${s.rollNo}" placeholder="001" oninput="onStudentInput()">
+          </div>
+          <div class="form-group">
+            <label>Date of Birth</label>
+            <input type="date" id="s-dob" value="${s.dob}" oninput="onStudentInput()">
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Mother's Name</label>
+        <input type="text" id="s-mother" value="${s.mother}" placeholder="Mother Name" oninput="onStudentInput()">
+      </div>
+      <div class="form-group">
+        <label>Father's Name</label>
+        <input type="text" id="s-father" value="${s.father}" placeholder="Father Name" oninput="onStudentInput()">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Mobile No</label>
+        <input type="tel" id="s-mobile" value="${s.mobile}" placeholder="9876543210" maxlength="10" oninput="onStudentInput()">
+      </div>
+      <div style="display:flex;align-items:flex-end;gap:8px;">
+        <button class="btn btn-sm btn-outline" onclick="clearCurrentStudent()">🗑️ Clear</button>
+        <button class="btn btn-sm btn-primary" onclick="copyToNext()">⏭️ Next</button>
+      </div>
+    </div>
+  `;
+}
+
+function onStudentInput() {
+  const s = students[activeStudent];
+  // Auto-uppercase text fields
+  ['s-name','s-mother','s-father','s-roll','s-mobile'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el && el.type !== 'date') {
+      const pos = el.selectionStart;
+      el.value = el.value.toUpperCase();
+      try { el.setSelectionRange(pos, pos); } catch(e) {}
+    }
+  });
+  const secEl = document.getElementById('common-section');
+  if(secEl) { const p=secEl.selectionStart; secEl.value=secEl.value.toUpperCase(); try{secEl.setSelectionRange(p,p);}catch(e){} }
+
+  s.name = val('s-name');
+  s.mother = val('s-mother');
+  s.father = val('s-father');
+  s.rollNo = val('s-roll');
+  s.dob = val('s-dob');
+  s.mobile = val('s-mobile');
+  renderStudentTabs();
+  renderAllPreviews();
+}
+
+function clearCurrentStudent() {
+  students[activeStudent] = {name:'',mother:'',father:'',rollNo:'',dob:'',mobile:'',photo:null,photoDataUrl:null};
+  renderStudentForm(activeStudent);
+  renderStudentTabs();
+  renderAllPreviews();
+}
+
+function copyToNext() {
+  saveCurrentStudent();
+  if(activeStudent < batchSize-1) {
+    switchStudent(activeStudent+1);
+  }
+}
+
+function updateAllPreviews() {
+  saveCurrentStudent();
+  renderAllPreviews();
+}
+
+// ================================================================
+//  PHOTO UPLOAD
+// ================================================================
+function triggerPhotoUpload(idx) {
+  document.getElementById(`photo-input-${idx}`).click();
+}
+
+async function handlePhotoUpload(event, idx) {
+  const file = event.target.files[0];
+  if(!file) return;
+  if(!file.type.match(/image\/(jpeg|jpg)/i)) {
+    showToast('Only JPG/JPEG images are allowed!', 'error'); return;
+  }
+
+  let finalFile = file;
+  if(file.size > 500*1024) {
+    showToast('Compressing image...', 'info');
+    finalFile = await compressImage(file, 400*1024);
+  }
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    students[idx].photoDataUrl = e.target.result;
+    students[idx].photo = finalFile;
+    // Update zone
+    const zone = document.getElementById(`photo-zone-${idx}`);
+    if(zone) {
+      zone.innerHTML = `<img src="${e.target.result}" alt="Photo">`;
+    }
+    renderAllPreviews();
+    showToast('Photo uploaded!', 'success');
+  };
+  reader.readAsDataURL(finalFile);
+}
+
+async function compressImage(file, targetSize) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      let quality = 0.85;
+      const canvas = document.createElement('canvas');
+      let w = img.width, h = img.height;
+      // Downscale if very large
+      const maxDim = 800;
+      if(w > maxDim || h > maxDim) {
+        if(w > h) { h = Math.round(h*(maxDim/w)); w=maxDim; }
+        else { w = Math.round(w*(maxDim/h)); h=maxDim; }
+      }
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      // Iterative compression
+      const tryCompress = (q) => {
+        canvas.toBlob((blob) => {
+          if(blob.size <= targetSize || q < 0.3) {
+            resolve(new File([blob], file.name, {type:'image/jpeg'}));
+          } else {
+            tryCompress(q - 0.1);
+          }
+        }, 'image/jpeg', q);
+      };
+      tryCompress(quality);
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
+  });
+}
+
+// ================================================================
+//  CARD RENDERING
+// ================================================================
+function getCommon() {
+  return {
+    cls: document.getElementById('common-class').value,
+    sec: document.getElementById('common-section').value,
+    addr: document.getElementById('common-address').value
+  };
+}
+
+function formatDOB(dob) {
+  if(!dob) return '';
+  const d = new Date(dob);
+  if(isNaN(d)) return dob;
+  return d.toLocaleDateString('en-IN',{day:'2-digit',month:'2-digit',year:'numeric'});
+}
+
+function buildCardHTML(s, common, scale=1, idx=0) {
+  const w = Math.round(204*scale);
+  const h = Math.round(323*scale);
+  const fs = scale; // font scale
+  const photoHtml = s.photoDataUrl
+    ? `<img class="card-photo" src="${s.photoDataUrl}" alt="Photo" style="width:${Math.round(62*scale)}px;height:${Math.round(72*scale)}px;">`
+    : `<div class="card-photo-placeholder" style="width:${Math.round(62*scale)}px;height:${Math.round(72*scale)}px;">👤</div>`;
+
+  return `
+  <div class="id-card" id="card-${idx}" style="width:${w}px;height:${h}px;font-size:${scale*10}px;">
+    <img class="card-bg" src="${CONFIG.ASSETS.BACKGROUND}" alt="" onerror="this.style.display='none'">
+    <div class="card-content">
+      <div class="card-header" style="padding:${6*scale}px ${8*scale}px ${5*scale}px;gap:${6*scale}px;min-height:${58*scale}px;">
+        <img class="logo" src="${CONFIG.ASSETS.LOGO}" alt="Logo" style="width:${38*scale}px;height:${38*scale}px;" onerror="this.style.display='none'">
+        <div class="card-header-text">
+          <div class="card-school-name card-school-name-hi" style="font-size:${10*scale}px;" contenteditable="true" spellcheck="false">राजकीय मध्य विद्यालय भेलाही</div>
+          <div class="card-address" style="font-size:${7*scale}px;" contenteditable="true" spellcheck="false">रक्सौल, पूर्बी चम्पारन, बिहार</div>
+          <div class="card-id-badge" style="font-size:${7*scale}px;padding:${2*scale}px ${6*scale}px;" contenteditable="true" spellcheck="false">IDENTITY CARD</div>
+        </div>
+      </div>
+      <div class="card-body" style="padding:${6*scale}px ${8*scale}px;">
+        <div class="card-photo-row" style="gap:${4*scale}px;margin-bottom:${4*scale}px;flex-direction:column;align-items:center;">
+          ${photoHtml}
+          <div class="card-details" style="width:100%;">
+            <div class="card-detail-row" style="font-size:${8.5*scale}px;">
+              <span class="cd-label" style="min-width:${52*scale}px;">NAME</span>
+              <span class="cd-sep">:</span>
+              <span class="cd-value name-val" style="font-size:${9*scale}px;color:var(--danger);text-transform:uppercase;" contenteditable="true" spellcheck="false">${(s.name||'—').toUpperCase()}</span>
+            </div>
+            <div class="card-detail-row" style="font-size:${8.5*scale}px;">
+              <span class="cd-label" style="min-width:${52*scale}px;">MOTHER</span>
+              <span class="cd-sep">:</span>
+              <span class="cd-value" style="text-transform:uppercase;" contenteditable="true" spellcheck="false">${(s.mother||'—').toUpperCase()}</span>
+            </div>
+            <div class="card-detail-row" style="font-size:${8.5*scale}px;">
+              <span class="cd-label" style="min-width:${52*scale}px;">FATHER</span>
+              <span class="cd-sep">:</span>
+              <span class="cd-value" style="text-transform:uppercase;" contenteditable="true" spellcheck="false">${(s.father||'—').toUpperCase()}</span>
+            </div>
+            <div class="card-detail-row" style="font-size:${8.5*scale}px;">
+              <span class="cd-label" style="min-width:${52*scale}px;">CLASS</span>
+              <span class="cd-sep">:</span>
+              <span class="cd-value">${common.cls||'—'}</span>
+              <span class="cd-label" style="min-width:${16*scale}px;margin-left:${4*scale}px;">SEC</span>
+              <span class="cd-sep">:</span>
+              <span class="cd-value" style="text-transform:uppercase;">${(common.sec||'—').toUpperCase()}</span>
+            </div>
+            <div class="card-detail-row" style="font-size:${8.5*scale}px;">
+              <span class="cd-label" style="min-width:${52*scale}px;">ROLL NO</span>
+              <span class="cd-sep">:</span>
+              <span class="cd-value" contenteditable="true" spellcheck="false">${s.rollNo||'—'}</span>
+            </div>
+            <div class="card-detail-row" style="font-size:${8.5*scale}px;">
+              <span class="cd-label" style="min-width:${52*scale}px;">D.O.B</span>
+              <span class="cd-sep">:</span>
+              <span class="cd-value" contenteditable="true" spellcheck="false">${formatDOB(s.dob)||'—'}</span>
+            </div>
+            <div class="card-detail-row" style="font-size:${8.5*scale}px;">
+              <span class="cd-label" style="min-width:${52*scale}px;">MOB. NO</span>
+              <span class="cd-sep">:</span>
+              <span class="cd-value" contenteditable="true" spellcheck="false">${s.mobile||'—'}</span>
+            </div>
+          </div>
+        </div>
+        <div class="card-detail-row card-details-full" style="font-size:${8.5*scale}px;">
+          <span class="cd-label" style="min-width:${52*scale}px;">ADDRESS</span>
+          <span class="cd-sep">:</span>
+          <span class="cd-value" style="font-size:${7.5*scale}px;text-transform:uppercase;" contenteditable="true" spellcheck="false">${(common.addr||CONFIG.SCHOOL_ADDRESS).substring(0,60).toUpperCase()}</span>
+        </div>
+      </div>
+      <div class="card-footer" style="padding:${6*scale}px ${8*scale}px ${8*scale}px;min-height:${90*scale}px;position:relative;">
+        <img src="${CONFIG.ASSETS.STAMP}" alt="Stamp" style="height:${36*scale}px;width:${62*scale}px;object-fit:contain;opacity:0.92;position:absolute;bottom:${47*scale}px;right:${18*scale}px;" onerror="this.style.display='none'">
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderAllPreviews() {
+  const common = getCommon();
+  const container = document.getElementById('preview-container');
+  // Capture any manual edits made directly on existing cards
+  const manualEdits = {};
+  container.querySelectorAll('.id-card').forEach(card => {
+    const idx = card.id.replace('card-','');
+    manualEdits[idx] = {};
+    card.querySelectorAll('[contenteditable="true"]').forEach(el => {
+      manualEdits[idx][el.className] = el.innerText;
+    });
+  });
+  container.innerHTML = '';
+  for(let i=0;i<batchSize;i++){
+    const wrap = document.createElement('div');
+    wrap.className = 'id-card-wrap';
+    wrap.innerHTML = `
+      <div class="id-card-label">Student ${i+1}</div>
+      ${buildCardHTML(students[i], common, 1, i)}
+    `;
+    container.appendChild(wrap);
+  }
+}
+
+// ================================================================
+//  PDF GENERATION
+// ================================================================
+async function generatePDF() {
+  saveCurrentStudent();
+
+  // Validate at least one student
+  const filled = students.filter(s => s.name.trim());
+  if(filled.length === 0) {
+    showToast('Please enter at least one student name!', 'error'); return;
+  }
+
+  showLoading('Generating high-resolution PDF...');
+
+  try {
+    const common = getCommon();
+    const format = document.getElementById('pdf-format').value;
+    const perRow = parseInt(document.getElementById('cards-per-row').value);
+
+    // PDF dimensions
+    const fmtMap = {
+      'a4p':  { w:210, h:297, orientation:'portrait' },
+      'a4l':  { w:297, h:210, orientation:'landscape' },
+      'letter':{ w:215.9, h:279.4, orientation:'portrait' },
+      'legal': { w:215.9, h:355.6, orientation:'portrait' }
+    };
+    const fmt = fmtMap[format];
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ orientation: fmt.orientation, unit: 'mm', format: [fmt.w, fmt.h] });
+
+    // Card dimensions in mm (638x992px → ratio ~1:1.555; at 96dpi: 638/96*25.4 ≈ 168.8mm × 262.8mm)
+    // For 3 cols on A4 portrait (210mm): (210 - margins) / 3
+    // Exact physical card size: 5.4cm x 8.4cm = 54mm x 84mm
+    const cardW = 54; // mm
+    const cardH = 84; // mm
+    const cols = perRow;
+    const rows = 3; // 3 rows for 3x3 layout on A4
+    const colGap = 0;
+    const rowGap = 0;
+
+    // Render each card at high resolution using html2canvas
+    const renderZone = document.getElementById('pdf-render-zone');
+    const SCALE = 3; // 3x = ~300dpi equivalent
+    const pxW = 638;
+    const pxH = 992;
+
+    for(let i=0;i<students.length;i++){
+      const s = students[i];
+      if(!s.name.trim()) continue;
+
+      updateLoading(`Rendering card ${i+1} of ${batchSize}...`);
+
+      // Read any direct card edits from the live preview
+      const liveCard = document.getElementById('card-'+i);
+      const sForRender = Object.assign({}, s);
+      if(liveCard) {
+        const vals = liveCard.querySelectorAll('.cd-value[contenteditable]');
+        const labels = liveCard.querySelectorAll('.cd-label');
+        labels.forEach((lbl, li) => {
+          const labelText = lbl.innerText.trim().replace('.','');
+          const valEl = lbl.nextElementSibling && lbl.nextElementSibling.classList.contains('cd-sep')
+            ? lbl.nextElementSibling.nextElementSibling
+            : null;
+          if(!valEl) return;
+          const v = valEl.innerText.trim();
+          if(labelText==='NAME') sForRender.name = v;
+          else if(labelText==='MOTHER') sForRender.mother = v;
+          else if(labelText==='FATHER') sForRender.father = v;
+          else if(labelText==='ROLL NO') sForRender.rollNo = v;
+          else if(labelText==='MOB NO') sForRender.mobile = v;
+        });
+      }
+
+      // Build high-res card
+      renderZone.innerHTML = buildCardHTML(sForRender, common, 638/204, 'pdf_'+i);
+      const cardEl = renderZone.querySelector('.id-card');
+      cardEl.style.position = 'relative';
+      cardEl.style.display = 'block';
+
+      // Wait for images to load
+      await waitForImages(cardEl);
+      await new Promise(r=>setTimeout(r, 100));
+
+      const canvas = await html2canvas(cardEl, {
+        scale: 1,
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: null,
+        width: pxW,
+        height: pxH,
+        logging: false
+      });
+
+      const imgData = canvas.toDataURL('image/jpeg', 0.95);
+
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+
+      // Add new page if needed (after every 3 rows = 9 cards)
+      if(i > 0 && col === 0 && row > 0 && (row % rows === 0)) {
+        pdf.addPage([fmt.w, fmt.h]);
+      }
+
+      const xOffset = (fmt.w - cols * cardW) / 2; // center horizontally
+      const yOffset = (fmt.h - rows * cardH) / 2; // center vertically
+      const x = xOffset + col * cardW;
+      const y = yOffset + (row % rows) * cardH;
+
+      pdf.addImage(imgData, 'JPEG', x, y, cardW, cardH);
+
+      // Draw cutting guides
+      pdf.setDrawColor(200, 200, 200);
+      pdf.setLineWidth(0.1);
+      pdf.rect(x, y, cardW, cardH);
+    }
+
+    renderZone.innerHTML = '';
+    hideLoading();
+
+    // Generate filename
+    const filename = `${batchId}_${new Date().toISOString().split('T')[0]}.pdf`;
+    pdf.save(filename);
+
+    showToast(`PDF saved: ${filename}`, 'success');
+
+  } catch(err) {
+    hideLoading();
+    console.error(err);
+    showToast('PDF generation failed: ' + err.message, 'error');
+  }
+}
+
+function waitForImages(el) {
+  const imgs = el.querySelectorAll('img');
+  return Promise.all(Array.from(imgs).map(img => {
+    if(img.complete) return Promise.resolve();
+    return new Promise(res => { img.onload = res; img.onerror = res; });
+  }));
+}
+
+// ================================================================
+//  DOCX (WORD) GENERATION — fully editable: text, photo, signature
+// ================================================================
+
+// Convert image URL/dataURL to Uint8Array
+async function imageUrlToBytes(url) {
+  try {
+    const resp = await fetch(url);
+    if(!resp.ok) return null;
+    const buf = await resp.arrayBuffer();
+    return new Uint8Array(buf);
+  } catch(e) { return null; }
+}
+
+async function dataUrlToBytes(dataUrl) {
+  try {
+    const resp = await fetch(dataUrl);
+    const buf = await resp.arrayBuffer();
+    return new Uint8Array(buf);
+  } catch(e) { return null; }
+}
+
+// Build one fully-editable card as a docx Table (nested inside outer grid cell)
+async function buildEditableCardDocx(s, common, docxLib, cardWTwip, cardHTwip, assets) {
+  const {
+    Paragraph, Table, TableRow, TableCell, TableOfContents,
+    ImageRun, TextRun, WidthType, HeightRule, BorderStyle,
+    AlignmentType, VerticalAlign, ShadingType
+  } = docxLib;
+
+  const mm = docxLib.convertMillimetersToTwip;
+
+  // Card is 54mm wide, 84mm tall
+  // Inner layout: header ~18mm, body ~50mm, footer ~16mm
+  const cardW = 54;
+  const noBorder = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
+  const noBorders = { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder };
+  const thinBorder = { style: BorderStyle.SINGLE, size: 4, color: '1a3a6b' };
+  const outerBorders = { top: thinBorder, bottom: thinBorder, left: thinBorder, right: thinBorder };
+
+  const twip = (mmVal) => mm(mmVal);
+
+  // ── Helper: text paragraph ──
+  const p = (text, opts={}) => new Paragraph({
+    spacing: { before: opts.spaceBefore||0, after: opts.spaceAfter||0, line: opts.line||240 },
+    alignment: opts.align || AlignmentType.LEFT,
+    children: [new TextRun({
+      text: text||'',
+      bold: opts.bold||false,
+      size: opts.size||14,          // half-points (14 = 7pt)
+      color: opts.color||'000000',
+      font: opts.font||'Noto Sans',
+      italics: opts.italics||false,
+    })]
+  });
+
+  const emptyP = () => new Paragraph({ spacing:{before:0,after:0}, children:[] });
+
+  // ── HEADER section (dark blue bg) ──
+  // School name (Hindi), address, IDENTITY CARD badge
+  // We use shading to fake the blue header background
+
+  // Load logo image
+  let logoBytes = await imageUrlToBytes(assets.LOGO);
+
+  const logoRun = logoBytes
+    ? new ImageRun({ type:'png', data: logoBytes, transformation:{ width:36, height:36 } })
+    : new TextRun({ text:'🏫', size:28 });
+
+  // Header paragraphs
+  const headerChildren = [
+    new Paragraph({
+      spacing:{before:20,after:0},
+      alignment: AlignmentType.CENTER,
+      children: logoBytes ? [new ImageRun({ type:'png', data:logoBytes, transformation:{width:34,height:34} })] : [new TextRun({text:'',size:20})]
+    }),
+    new Paragraph({
+      spacing:{before:10,after:0},
+      alignment: AlignmentType.CENTER,
+      children:[new TextRun({ text: CONFIG.SCHOOL_NAME_HI, bold:true, size:18, color:'FFD700', font:'Noto Sans' })]
+    }),
+    new Paragraph({
+      spacing:{before:4,after:0},
+      alignment: AlignmentType.CENTER,
+      children:[new TextRun({ text:'रक्सौल, पूर्बी चम्पारन, बिहार', size:12, color:'FFFFFF', font:'Noto Sans' })]
+    }),
+    new Paragraph({
+      spacing:{before:6,after:0},
+      alignment: AlignmentType.CENTER,
+      children:[new TextRun({ text:'✦  IDENTITY CARD  ✦', bold:true, size:13, color:'FFD700', font:'Noto Sans' })]
+    }),
+  ];
+
+  // ── PHOTO ──
+  let photoBytes = null;
+  if(s.photoDataUrl) {
+    photoBytes = await dataUrlToBytes(s.photoDataUrl);
+  }
+
+  // ── SIGNATURE ──
+  let signBytes = await imageUrlToBytes(assets.SIGN);
+  let stampBytes = await imageUrlToBytes(assets.STAMP);
+
+  // ── BODY rows ──
+  const labelSize = 13;
+  const valueSize = 13;
+  const labelColor = '0f2347';
+  const valueColor = '222222';
+  const nameColor  = 'c0392b';
+
+  const fieldRow = (label, value, bold=false, vColor=valueColor) => new Paragraph({
+    spacing:{before:18,after:0},
+    children:[
+      new TextRun({ text: label.padEnd(8,' '), bold:true, size:labelSize, color:labelColor, font:'Courier New' }),
+      new TextRun({ text:': ', bold:true, size:labelSize, color:labelColor, font:'Courier New' }),
+      new TextRun({ text: value||'—', bold:bold, size:valueSize, color:vColor, font:'Noto Sans' }),
+    ]
+  });
+
+  const dobStr = formatDOB(s.dob) || '—';
+  const clsStr = (common.cls||'—') + (common.sec ? '-'+common.sec.toUpperCase() : '');
+  const addrStr = (common.addr || CONFIG.SCHOOL_ADDRESS).toUpperCase();
+
+  // ── Assemble card as a 1-col inner table with 3 rows: header | body | footer ──
+
+  // Header cell
+  const headerCell = new TableCell({
+    width:{ size: cardWTwip, type: WidthType.DXA },
+    margins:{ top: twip(1.5), bottom: twip(1), left: twip(1.5), right: twip(1.5) },
+    shading:{ type: ShadingType.SOLID, color:'0f2347', fill:'0f2347' },
+    borders: noBorders,
+    children: headerChildren
+  });
+
+  // Body cell — photo left, details right
+  const photoCol = twip(17);
+  const detailCol = cardWTwip - photoCol;
+
+  const photoChildren = [
+    photoBytes
+      ? new Paragraph({ spacing:{before:0,after:0}, alignment:AlignmentType.CENTER,
+          children:[new ImageRun({ type:'jpg', data:photoBytes, transformation:{width:48,height:58} })] })
+      : new Paragraph({ spacing:{before:0,after:0}, alignment:AlignmentType.CENTER,
+          children:[new TextRun({text:'[ PHOTO ]', size:12, color:'888888'})] }),
+    emptyP()
+  ];
+
+  const detailChildren = [
+    fieldRow('NAME    ', (s.name||'—').toUpperCase(), true, nameColor),
+    fieldRow('MOTHER  ', (s.mother||'—').toUpperCase()),
+    fieldRow('FATHER  ', (s.father||'—').toUpperCase()),
+    fieldRow('CLASS   ', clsStr),
+    fieldRow('ROLL NO ', s.rollNo||'—'),
+    fieldRow('D.O.B   ', dobStr),
+    fieldRow('MOBILE  ', s.mobile||'—'),
+    new Paragraph({
+      spacing:{before:18,after:0},
+      children:[
+        new TextRun({ text:'ADDRESS : ', bold:true, size:12, color:labelColor, font:'Courier New' }),
+        new TextRun({ text: addrStr.substring(0,55), size:11, color:valueColor, font:'Noto Sans' }),
+      ]
+    }),
+  ];
+
+  const bodyRow = new TableRow({
+    children:[
+      new TableCell({
+        width:{ size: photoCol, type: WidthType.DXA },
+        margins:{ top: twip(2), bottom: twip(1), left: twip(1.5), right: twip(1) },
+        borders: noBorders,
+        verticalAlign: VerticalAlign.TOP,
+        children: photoChildren
+      }),
+      new TableCell({
+        width:{ size: detailCol, type: WidthType.DXA },
+        margins:{ top: twip(1), bottom: twip(1), left: twip(1), right: twip(1.5) },
+        borders: { top: noBorder, bottom: noBorder, left: { style: BorderStyle.SINGLE, size:2, color:'c8d4e8' }, right: noBorder },
+        verticalAlign: VerticalAlign.TOP,
+        children: detailChildren
+      })
+    ]
+  });
+
+  // Body outer cell wrapping the 2-col row
+  const bodyTable = new Table({
+    width:{ size: cardWTwip, type: WidthType.DXA },
+    columnWidths:[ photoCol, detailCol ],
+    rows:[ bodyRow ],
+    borders:{ top: noBorder, bottom: noBorder, left: noBorder, right: noBorder, insideH: noBorder, insideV: noBorder }
+  });
+
+  const bodyCell = new TableCell({
+    width:{ size: cardWTwip, type: WidthType.DXA },
+    borders: noBorders,
+    margins:{ top:0, bottom:0, left:0, right:0 },
+    children:[ bodyTable ]
+  });
+
+  // Footer cell
+  const footerChildren = [
+    stampBytes
+      ? new Paragraph({ spacing:{before:0,after:0}, alignment:AlignmentType.RIGHT,
+          children:[new ImageRun({ type:'png', data:stampBytes, transformation:{width:48,height:28} })] })
+      : emptyP(),
+  ];
+
+  const footerCell = new TableCell({
+    width:{ size: cardWTwip, type: WidthType.DXA },
+    margins:{ top: twip(1), bottom: twip(2), left: twip(1.5), right: twip(2) },
+    shading:{ type: ShadingType.SOLID, color:'f0f4ff', fill:'f0f4ff' },
+    borders:{ top:{ style:BorderStyle.SINGLE, size:2, color:'1a3a6b' }, bottom:noBorder, left:noBorder, right:noBorder },
+    children: footerChildren
+  });
+
+  // Outer card table: 3 rows (header, body, footer)
+  return new Table({
+    width:{ size: cardWTwip, type: WidthType.DXA },
+    columnWidths:[ cardWTwip ],
+    borders: outerBorders,
+    rows:[
+      new TableRow({ children:[ headerCell ] }),
+      new TableRow({ children:[ bodyCell ] }),
+      new TableRow({ children:[ footerCell ] }),
+    ]
+  });
+}
+
+async function generateDOCX() {
+  saveCurrentStudent();
+
+  const filled = students.filter(s => s.name.trim());
+  if(filled.length === 0) {
+    showToast('Please enter at least one student name!', 'error'); return;
+  }
+
+  showLoading('Generating editable Word document...');
+
+  try {
+    const common = getCommon();
+    const format = document.getElementById('pdf-format').value;
+    const perRow = parseInt(document.getElementById('cards-per-row').value);
+
+    const fmtMap = {
+      'a4p':  { w:210, h:297, orientation:'portrait' },
+      'a4l':  { w:297, h:210, orientation:'landscape' },
+      'letter':{ w:215.9, h:279.4, orientation:'portrait' },
+      'legal': { w:215.9, h:355.6, orientation:'portrait' }
+    };
+    const fmt = fmtMap[format];
+
+    const cardW = 54; // mm
+    const cardH = 84; // mm
+    const cols = perRow;
+    const rows = 3;
+    const slotsPerPage = cols * rows;
+
+    const xOffsetMM = Math.max(0, (fmt.w - cols*cardW)/2);
+    const yOffsetMM = Math.max(0, (fmt.h - rows*cardH)/2);
+
+    const {
+      Document, Packer, Paragraph, Table, TableRow, TableCell,
+      ImageRun, TextRun, WidthType, HeightRule, BorderStyle, PageOrientation,
+      convertMillimetersToTwip, VerticalAlign, AlignmentType, ShadingType
+    } = docx;
+
+    const mm = convertMillimetersToTwip;
+
+    const shortMM = Math.min(fmt.w, fmt.h);
+    const longMM  = Math.max(fmt.w, fmt.h);
+    const pageWidthTwip  = mm(shortMM);
+    const pageHeightTwip = mm(longMM);
+    const marginLRTwip = mm(xOffsetMM);
+    const marginTBTwip = mm(yOffsetMM);
+    const cardWTwip = mm(cardW);
+    const cardHTwip = mm(cardH);
+
+    updateLoading('Building editable cards...');
+
+    // Pre-build all card tables
+    const cardTables = [];
+    for(let i=0;i<batchSize;i++){
+      const s = students[i];
+      if(!s.name.trim()) { cardTables.push(null); continue; }
+      updateLoading(`Building card ${i+1} of ${batchSize}...`);
+      const tbl = await buildEditableCardDocx(s, common, docx, cardWTwip, cardHTwip, CONFIG.ASSETS);
+      cardTables.push(tbl);
+    }
+
+    updateLoading('Assembling pages...');
+
+    const noBorder = { style: BorderStyle.NONE, size:0, color:'FFFFFF' };
+    const cellBorder = { style: BorderStyle.SINGLE, size:2, color:'e0e0e0' };
+
+    const totalPages = Math.max(1, Math.ceil(batchSize / slotsPerPage));
+    const sections = [];
+
+    for(let p=0; p<totalPages; p++){
+      const rowsArr = [];
+      for(let r=0; r<rows; r++){
+        const cells = [];
+        for(let c=0; c<cols; c++){
+          const slotIdx = p*slotsPerPage + r*cols + c;
+          const cardTbl = (slotIdx < batchSize) ? cardTables[slotIdx] : null;
+
+          cells.push(new TableCell({
+            width:{ size: cardWTwip, type: WidthType.DXA },
+            margins:{ top: mm(1), bottom: mm(1), left: mm(1), right: mm(1) },
+            borders:{ top: cellBorder, bottom: cellBorder, left: cellBorder, right: cellBorder },
+            verticalAlign: VerticalAlign.TOP,
+            children: cardTbl
+              ? [ cardTbl ]
+              : [ new Paragraph({ spacing:{before:0,after:0}, children:[] }) ]
+          }));
+        }
+        rowsArr.push(new TableRow({
+          height:{ value: cardHTwip, rule: HeightRule.AUTO },
+          children: cells
+        }));
+      }
+
+      const table = new Table({
+        width:{ size: cardWTwip * cols, type: WidthType.DXA },
+        columnWidths: new Array(cols).fill(cardWTwip),
+        rows: rowsArr,
+        borders:{
+          top: noBorder, bottom: noBorder, left: noBorder, right: noBorder,
+          insideH: noBorder, insideV: noBorder
+        }
+      });
+
+      sections.push({
+        properties:{
+          page:{
+            size:{
+              width: pageWidthTwip,
+              height: pageHeightTwip,
+              orientation: fmt.orientation === 'landscape' ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT
+            },
+            margin:{ top: marginTBTwip, bottom: marginTBTwip, left: marginLRTwip, right: marginLRTwip }
+          }
+        },
+        children:[ table ]
+      });
+    }
+
+    const doc = new Document({ sections });
+    const blob = await Packer.toBlob(doc);
+
+    hideLoading();
+
+    const filename = `${batchId}_${new Date().toISOString().split('T')[0]}.docx`;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    showToast(`✅ Editable DOCX saved: ${filename}`, 'success');
+
+  } catch(err) {
+    hideLoading();
+    console.error(err);
+    showToast('DOCX generation failed: ' + err.message, 'error');
+  }
+}
+
+// ================================================================
+//  GOOGLE DRIVE / SHEETS SAVE
+// ================================================================
+async function saveToSheets() {
+  saveCurrentStudent();
+  const filled = students.filter(s => s.name.trim());
+  if(filled.length === 0) {
+    showToast('No student data to save!', 'error'); return;
+  }
+  if(CONFIG.APPS_SCRIPT_URL === 'YOUR_APPS_SCRIPT_DEPLOYMENT_URL_HERE') {
+    showToast('Configure APPS_SCRIPT_URL in CONFIG first!', 'error'); return;
+  }
+
+  showLoading('Saving to Google Drive & Sheets...');
+  const common = getCommon();
+
+  try {
+    const records = [];
+    for(let i=0;i<students.length;i++){
+      const s = students[i];
+      if(!s.name.trim()) continue;
+      records.push({
+        batchId, studentIndex: i+1,
+        name: s.name, mother: s.mother, father: s.father,
+        cls: common.cls, sec: common.sec,
+        rollNo: s.rollNo, dob: s.dob,
+        mobile: s.mobile, address: common.addr,
+        photoData: s.photoDataUrl || null,
+        timestamp: new Date().toISOString()
+      });
+    }
+
+    const resp = await fetch(CONFIG.APPS_SCRIPT_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'saveRecords', records })
+    });
+
+    hideLoading();
+    showToast('Records saved to Google Sheets & Drive!', 'success');
+  } catch(err) {
+    hideLoading();
+    showToast('Save failed: ' + err.message, 'error');
+  }
+}
+
+// ================================================================
+//  ADMIN / RECORDS
+// ================================================================
+async function loadRecords() {
+  if(CONFIG.APPS_SCRIPT_URL === 'YOUR_APPS_SCRIPT_DEPLOYMENT_URL_HERE') {
+    renderRecordsDemo(); return;
+  }
+  showLoading('Loading records...');
+  try {
+    const resp = await fetch(`${CONFIG.APPS_SCRIPT_URL}?action=getRecords`);
+    const data = await resp.json();
+    allRecords = data.records || [];
+    hideLoading();
+    renderRecords(allRecords);
+    updateStats();
+  } catch(err) {
+    hideLoading();
+    renderRecordsDemo();
+  }
+}
+
+function renderRecordsDemo() {
+  allRecords = [
+    {batchId:'BATCH_20240101_001',name:'Ravi Kumar',cls:'10',sec:'A',rollNo:'001',father:'Ram Kumar',mobile:'9876543210',timestamp:'2024-01-01T10:00:00Z'},
+    {batchId:'BATCH_20240101_001',name:'Priya Singh',cls:'10',sec:'A',rollNo:'002',father:'Mohan Singh',mobile:'9876543211',timestamp:'2024-01-01T10:00:00Z'},
+    {batchId:'BATCH_20240102_002',name:'Amit Yadav',cls:'9',sec:'B',rollNo:'015',father:'Suresh Yadav',mobile:'9876543212',timestamp:'2024-01-02T11:00:00Z'},
+  ];
+  renderRecords(allRecords);
+  updateStats();
+}
+
+function filterRecords() {
+  const q = document.getElementById('search-input').value.toLowerCase();
+  const cls = document.getElementById('filter-class').value;
+  const date = document.getElementById('filter-date').value;
+  let filtered = allRecords.filter(r => {
+    const matchQ = !q || [r.name,r.rollNo,r.batchId].some(v=>(v||'').toLowerCase().includes(q));
+    const matchC = !cls || r.cls === cls;
+    const matchD = !date || (r.timestamp||'').startsWith(date);
+    return matchQ && matchC && matchD;
+  });
+  renderRecords(filtered);
+}
+
+function renderRecords(data) {
+  const tbody = document.getElementById('records-tbody');
+  if(!data.length) {
+    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:32px;color:var(--text-light);">No records found.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = data.map((r,i) => `
+    <tr>
+      <td>${i+1}</td>
+      <td><code style="font-size:11px;background:var(--surface);padding:2px 6px;border-radius:4px;">${r.batchId||'—'}</code></td>
+      <td><strong style="color:var(--danger);">${r.name||'—'}</strong></td>
+      <td>${r.cls||'—'}</td>
+      <td>${r.sec||'—'}</td>
+      <td>${r.rollNo||'—'}</td>
+      <td>${r.father||'—'}</td>
+      <td>${r.mobile||'—'}</td>
+      <td style="font-size:11px;">${r.timestamp ? new Date(r.timestamp).toLocaleDateString('en-IN') : '—'}</td>
+      <td>
+        <div style="display:flex;gap:4px;">
+          <button class="btn btn-sm btn-primary" onclick="viewRecord(${i})" title="View">👁️</button>
+          ${r.pdfUrl ? `<a href="${r.pdfUrl}" target="_blank" class="btn btn-sm btn-accent" title="Download PDF">📥</a>` : ''}
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function updateStats() {
+  document.getElementById('stat-total').textContent = allRecords.length;
+  const batches = new Set(allRecords.map(r=>r.batchId)).size;
+  document.getElementById('stat-batches').textContent = batches;
+  document.getElementById('stat-pdfs').textContent = batches;
+  const today = new Date().toLocaleDateString('en-IN');
+  const todayCount = allRecords.filter(r => r.timestamp && new Date(r.timestamp).toLocaleDateString('en-IN')===today).length;
+  document.getElementById('stat-today').textContent = todayCount;
+}
+
+function viewRecord(idx) {
+  const r = allRecords[idx];
+  alert(`Student: ${r.name}\nClass: ${r.cls}-${r.sec}\nRoll No: ${r.rollNo}\nFather: ${r.father||'—'}\nMobile: ${r.mobile||'—'}\nBatch: ${r.batchId}\nDate: ${r.timestamp ? new Date(r.timestamp).toLocaleString() : '—'}`);
+}
+
+function exportCSV() {
+  if(!allRecords.length) { showToast('No records to export!', 'error'); return; }
+  const headers = ['Batch ID','Name','Class','Section','Roll No','Father','Mobile','Timestamp'];
+  const rows = allRecords.map(r => [r.batchId,r.name,r.cls,r.sec,r.rollNo,r.father,r.mobile,r.timestamp].map(v=>`"${v||''}"`).join(','));
+  const csv = [headers.join(','), ...rows].join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `records_export_${new Date().toISOString().split('T')[0]}.csv`;
+  a.click();
+  showToast('CSV exported!', 'success');
+}
+
+// ================================================================
+//  RESET
+// ================================================================
+function resetAll() {
+  if(!confirm('Reset all student data?')) return;
+  batchId = generateBatchId();
+  document.getElementById('batch-id-display').textContent = 'Batch: ' + batchId;
+  document.getElementById('common-class').value = '';
+  document.getElementById('common-section').value = '';
+  document.getElementById('common-address').value = '';
+  activeStudent = 0;
+  initStudents();
+  renderStudentTabs();
+  renderStudentForm(0);
+  renderAllPreviews();
+  showToast('All data reset. New batch: ' + batchId, 'info');
+}
+
+// ================================================================
+//  UI HELPERS
+// ================================================================
+function showLoading(msg) {
+  document.getElementById('loading-text').textContent = msg || 'Processing...';
+  document.getElementById('loading-overlay').classList.add('show');
+}
+function updateLoading(msg) {
+  document.getElementById('loading-text').textContent = msg;
+}
+function hideLoading() {
+  document.getElementById('loading-overlay').classList.remove('show');
+}
+
+function showToast(msg, type='info') {
+  const icons = { success:'✅', error:'❌', info:'ℹ️' };
+  const c = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.innerHTML = `${icons[type]||'ℹ️'} ${msg}`;
+  c.appendChild(t);
+  setTimeout(()=>{ t.style.opacity='0'; t.style.transform='translateX(40px)'; t.style.transition='all 0.3s'; setTimeout(()=>t.remove(),300); }, 3500);
+}
+
+// ================================================================
+//  BOOT
+// ================================================================
+window.addEventListener('DOMContentLoaded', () => {
+  init();
+  // Pre-fill common address
+  document.getElementById('common-address').value = 'BHELAHI, RAXAUL, EAST CHAMPARAN, BIHAR';
+  renderAllPreviews();
+  showToast('System ready. Enter student details to generate ID cards.', 'info');
+});
+</script>
+</body>
+</html>
